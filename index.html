@@ -3909,15 +3909,32 @@ const QUICK_CHIPS = [
       );
     }
 
+    // 滚动切换时跳过「项目详情」面板（它只在点击具体项目卡片时进入，避免出现空白页）
+    function nextScrollIndex(fromIndex, direction) {
+      let index = fromIndex + direction;
+      while (index >= 0 && index < panels.length) {
+        const panel = panels[index];
+        const route = panel.getAttribute("data-route");
+        if (route === "project") {
+          // 详情面板为空时跳过的同时，若当前正处于详情面板则允许滑出
+          index += direction;
+          continue;
+        }
+        return index;
+      }
+      return -1;
+    }
+
     function navigate(direction) {
       if (animating) return false;
       const state = getScrollState();
       const targetIndex =
         direction > 0 && state.atBottom
-          ? currentIndex + 1
+          ? nextScrollIndex(currentIndex, 1)
           : direction < 0 && state.atTop
-            ? currentIndex - 1
+            ? nextScrollIndex(currentIndex, -1)
             : currentIndex;
+      if (targetIndex < 0) return false;
       return goTo(targetIndex, true);
     }
 
