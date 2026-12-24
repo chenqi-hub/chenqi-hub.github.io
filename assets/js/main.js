@@ -946,6 +946,7 @@
     let touchStartY = null;
     let touchStartAtTop = false;
     let touchStartAtBottom = false;
+    let touchStartScroll = 0;
 
     function detailPanel() {
       return panels.find(function (panel) {
@@ -978,7 +979,9 @@
         const active = index === currentIndex;
         panel.classList.toggle("active", active);
         panel.setAttribute("aria-hidden", String(!active));
-        panel.inert = !active;
+        // 不设置 inert 属性：微信内置浏览器 / 旧 X5 内核对 inert 支持不一致，
+        // 会导致非激活面板连同整个页面都点不动；改由 CSS 的 pointer-events 控制
+        panel.removeAttribute("inert");
       });
       const route = panels[currentIndex].getAttribute("data-route");
       navLinks.forEach(function (link) {
@@ -995,9 +998,17 @@
       updateHeader();
     }
 
+    // 以实际面板高度为准（面板用 100dvh，移动端地址栏伸缩时与 innerHeight 不一致，
+    // 用 innerHeight 会导致翻页错位、露出相邻页面）
+    function panelHeight() {
+      const panel = panels[currentIndex] || panels[0];
+      return (panel && panel.clientHeight) || window.innerHeight;
+    }
+
     function setPosition(animate) {
       track.classList.toggle("no-motion", !animate || motionQuery.matches);
-      track.style.transform = "translate3d(0," + -currentIndex * window.innerHeight + "px,0)";
+      const step = panelHeight();
+      track.style.transform = "translate3d(0," + -currentIndex * step + "px,0)";
     }
 
     function finishAnimation() {
@@ -1161,6 +1172,7 @@
         touchStartY = event.touches[0].clientY;
         touchStartAtTop = state.atTop;
         touchStartAtBottom = state.atBottom;
+        touchStartScroll = panels[currentIndex].scrollTop;
       },
       { passive: true }
     );
@@ -1172,9 +1184,16 @@
         const distance = touchStartY - event.changedTouches[0].clientY;
         touchStartY = null;
         if (Math.abs(distance) < TOUCH_THRESHOLD) return;
-        if ((distance > 0 && touchStartAtBottom) || (distance < 0 && touchStartAtTop)) {
-          navigate(distance);
-        }
+
+        // 本次触摸期间如果面板发生了滚动，说明用户在滚动长内容，不触发翻页
+        const panel = panels[currentIndex];
+        if (Math.abs(panel.scrollTop - touchStartScroll) > EDGE_TOLERANCE) return;
+
+        // 翻页方向必须与触摸滑动方向一致，且当前已到达对应边缘
+        const wantDown = distance > 0;
+        const canFlipDown = wantDown && touchStartAtBottom;
+        const canFlipUp = !wantDown && touchStartAtTop;
+        if (canFlipDown || canFlipUp) navigate(distance);
       },
       { passive: true }
     );
@@ -1188,11 +1207,16 @@
     }
     window.addEventListener("popstate", syncWithHash);
     window.addEventListener("hashchange", syncWithHash);
+    // 移动端地址栏伸缩会连续触发多次 resize，做节流重算，避免动画抖动
+    let resizeTimer = null;
     window.addEventListener("resize", function () {
-      setPosition(false);
-      window.requestAnimationFrame(function () {
-        track.classList.remove("no-motion");
-      });
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(function () {
+        setPosition(false);
+        window.requestAnimationFrame(function () {
+          track.classList.remove("no-motion");
+        });
+      }, 60);
     });
     track.addEventListener("transitionend", function (event) {
       if (event.propertyName === "transform") finishAnimation();
