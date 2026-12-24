@@ -13,7 +13,7 @@ const CONFIG = {
   avatar: "assets/img/avatar.jpg",
   location: "广州",
   resumeFile: "assets/resume/resume.pdf", // 简历 PDF 路径
-  resumeFileName: "陈琪-产品经理-简历.pdf", // 下载保存时的文件名
+  resumeFileName: "4年产品经理·陈琪·15112091547.pdf", // 下载保存时的文件名
   headline: "把复杂业务梳理清楚，把产品方案推进落地。",
   headlineEn: "Clarify complex business. Ship real product.",
   subtitle:

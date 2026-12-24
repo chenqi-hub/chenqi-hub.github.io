@@ -43,6 +43,8 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
     trendingUp:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+    close:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
   };
 
   function icon(name) {
@@ -149,6 +151,8 @@
     });
     // 简历下载按钮（站内所有带 data-resume-dl 的按钮）
     initResumeButtons(document);
+    // 简历站内预览（弹窗）
+    initResumePreview();
   }
 
   // 把 data-resume-dl 按钮绑定为直接下载简历 PDF
@@ -159,6 +163,80 @@
         el.setAttribute("download", CONFIG.resumeFileName || "简历.pdf");
         el.removeAttribute("disabled");
       }
+    });
+  }
+
+  // ---------- 简历站内预览（弹窗 + 关闭按钮） ----------
+  function initResumePreview() {
+    const triggers = document.querySelectorAll("[data-resume-preview]");
+    if (!triggers.length) return;
+
+    triggers.forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.preventDefault();
+        if (!CONFIG.resumeFile) return;
+
+        // 避免重复创建
+        if (document.getElementById("resumePreview")) return;
+
+        const overlay = document.createElement("div");
+        overlay.id = "resumePreview";
+        overlay.className = "resume-preview";
+        overlay.setAttribute("role", "dialog");
+        overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-label", "简历预览");
+
+        const dialogBox = document.createElement("div");
+        dialogBox.className = "resume-preview-box";
+
+        const head = document.createElement("div");
+        head.className = "resume-preview-head";
+        const title = document.createElement("span");
+        title.className = "resume-preview-title";
+        title.textContent = CONFIG.resumeFileName || "简历预览";
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "resume-preview-close";
+        closeBtn.setAttribute("aria-label", "关闭预览");
+        closeBtn.innerHTML = icon("close");
+        head.appendChild(title);
+        head.appendChild(closeBtn);
+
+        const frame = document.createElement("iframe");
+        frame.className = "resume-preview-frame";
+        frame.title = "简历预览";
+        frame.src = CONFIG.resumeFile;
+
+        dialogBox.appendChild(head);
+        dialogBox.appendChild(frame);
+        overlay.appendChild(dialogBox);
+        document.body.appendChild(overlay);
+
+        // 关闭逻辑：按钮、遮罩点击、Esc、关闭后清理并释放 body 滚动锁
+        function close() {
+          document.removeEventListener("keydown", onKey);
+          overlay.classList.add("is-closing");
+          window.setTimeout(function () {
+            overlay.remove();
+            document.documentElement.classList.remove("resume-preview-lock");
+          }, 180);
+        }
+        function onKey(e) {
+          if (e.key === "Escape") close();
+        }
+        closeBtn.addEventListener("click", close);
+        overlay.addEventListener("click", function (e) {
+          if (e.target === overlay) close();
+        });
+        document.addEventListener("keydown", onKey);
+
+        // 锁定背景滚动
+        document.documentElement.classList.add("resume-preview-lock");
+        // 触发进场动画
+        window.requestAnimationFrame(function () {
+          overlay.classList.add("is-open");
+        });
+      });
     });
   }
 
